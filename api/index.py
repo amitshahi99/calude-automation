@@ -1,5 +1,6 @@
 # approval_service/api/index.py
 import os
+from datetime import datetime
 
 import httpx
 from dotenv import load_dotenv
@@ -59,7 +60,63 @@ async def slash_command(request: Request):
 
 @app.post("/gchat/callback")
 async def callback(request: Request):
-    return JSONResponse({"text": "ok"})
+    body = await request.json()
+
+    if body.get("type") != "CARD_CLICKED":
+        return JSONResponse({"text": "ok"})
+
+    params_list = body.get("action", {}).get("parameters", [])
+    params = {p["key"]: p["value"] for p in params_list}
+
+    # Ignore already-actioned clicks
+    if params.get("actioned") == "true":
+        return JSONResponse({"text": "Already actioned."})
+
+    action = params.get("action", "approve")   # "approve" or "reject"
+    actioned_by = body.get("user", {}).get("displayName", "Unknown")
+    actioned_at = datetime.utcnow().isoformat()
+
+    flags = {
+        "type": params.get("type", "other"),
+        "title": params.get("title", ""),
+        "priority": params.get("priority", "normal"),
+        "desc": params.get("desc", ""),
+        "link": params.get("link", ""),
+        "webhook": params.get("webhook", ""),
+    }
+    requester = params.get("requester", "Unknown")
+    webhook_url = params.get("webhook", "")
+
+    # Build webhook payload
+    webhook_payload = {
+        "action": "approved" if action == "approve" else "rejected",
+        "actioned_by": actioned_by,
+        "actioned_at": actioned_at,
+        "type": flags["type"],
+        "title": flags["title"],
+        "metadata": {
+            "link": flags["link"],
+            "priority": flags["priority"],
+            "desc": flags["desc"],
+        },
+    }
+
+    # Call requester's webhook
+    if webhook_url:
+        await call_webhook(webhook_url, webhook_payload)
+
+    # Return updated card — Google Chat updates it in place
+    updated_card = build_actioned_card(
+        flags=flags,
+        requester=requester,
+        action=action,
+        actioned_by=actioned_by,
+        actioned_at=actioned_at,
+    )
+
+    return JSONResponse({
+        "updateCard": updated_card["cardsV2"][0]["card"]
+    })
 
 
 @app.post("/internal/request")

@@ -53,3 +53,75 @@ def test_slash_command_missing_required_flag_returns_error():
     assert "text" in data
     assert "❌" in data["text"]
     assert "webhook" in data["text"].lower() or "priority" in data["text"].lower()
+
+
+CALLBACK_PAYLOAD = {
+    "type": "CARD_CLICKED",
+    "action": {
+        "actionMethodName": "handle_action",
+        "parameters": [
+            {"key": "action", "value": "approve"},
+            {"key": "type", "value": "bug"},
+            {"key": "title", "value": "Fix login"},
+            {"key": "priority", "value": "high"},
+            {"key": "desc", "value": "Login broken"},
+            {"key": "link", "value": "https://gitlab.com/mr/1"},
+            {"key": "webhook", "value": "https://example.com/result"},
+            {"key": "requester", "value": "Sagar Rai"},
+            {"key": "actioned", "value": "false"},
+        ],
+    },
+    "user": {"displayName": "Bikram Thapa", "email": "bikram@amniltech.com"},
+}
+
+
+def test_callback_approve_calls_webhook_and_returns_updated_card():
+    with patch("api.index.call_webhook", new_callable=AsyncMock) as mock_webhook:
+        mock_webhook.return_value = True
+        response = client.post("/gchat/callback", json=CALLBACK_PAYLOAD)
+    assert response.status_code == 200
+    data = response.json()
+    # Returns updated card with action type
+    assert "updateCard" in data or "cardsV2" in str(data)
+    mock_webhook.assert_called_once()
+    call_args = mock_webhook.call_args
+    assert call_args[0][0] == "https://example.com/result"
+    assert call_args[0][1]["action"] == "approved"
+    assert call_args[0][1]["actioned_by"] == "Bikram Thapa"
+
+
+def test_callback_already_actioned_is_ignored():
+    already_actioned = {
+        **CALLBACK_PAYLOAD,
+        "action": {
+            **CALLBACK_PAYLOAD["action"],
+            "parameters": [
+                *[p for p in CALLBACK_PAYLOAD["action"]["parameters"] if p["key"] != "actioned"],
+                {"key": "actioned", "value": "true"},
+            ],
+        },
+    }
+    with patch("api.index.call_webhook", new_callable=AsyncMock) as mock_webhook:
+        response = client.post("/gchat/callback", json=already_actioned)
+    assert response.status_code == 200
+    mock_webhook.assert_not_called()
+
+
+def test_callback_reject_sends_rejected_in_payload():
+    reject_payload = {
+        **CALLBACK_PAYLOAD,
+        "action": {
+            **CALLBACK_PAYLOAD["action"],
+            "parameters": [
+                *[p for p in CALLBACK_PAYLOAD["action"]["parameters"] if p["key"] != "action"],
+                {"key": "action", "value": "reject"},
+                {"key": "actioned", "value": "false"},
+            ],
+        },
+    }
+    with patch("api.index.call_webhook", new_callable=AsyncMock) as mock_webhook:
+        mock_webhook.return_value = True
+        response = client.post("/gchat/callback", json=reject_payload)
+    assert response.status_code == 200
+    call_args = mock_webhook.call_args
+    assert call_args[0][1]["action"] == "rejected"
