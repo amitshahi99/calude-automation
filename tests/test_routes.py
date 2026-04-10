@@ -175,3 +175,32 @@ def test_callback_webhook_delivery_fails_card_still_updates():
     data = response.json()
     assert "updateCard" in data
     assert isinstance(data["updateCard"], dict)
+
+
+INTERNAL_REQUEST_PAYLOAD = {
+    "type": "bug",
+    "title": "Fix login issue",
+    "priority": "high",
+    "desc": "Login fails for MBL users",
+    "link": "https://gitlab.amniltech.com/mr/1",
+    "webhook_url": "https://your-system.com/result",
+    "requester": "Gmail Bug Triage Bot",
+    "space_name": "spaces/XXXXXX",
+}
+
+
+def test_internal_request_posts_card_and_returns_ok():
+    with patch("api.index.post_card_to_space", new_callable=AsyncMock) as mock_post:
+        mock_post.return_value = True
+        response = client.post("/internal/request", json=INTERNAL_REQUEST_PAYLOAD)
+    assert response.status_code == 200
+    data = response.json()
+    assert data.get("status") == "ok"
+    mock_post.assert_called_once()
+
+
+def test_internal_request_missing_required_field_returns_400():
+    bad_payload = {**INTERNAL_REQUEST_PAYLOAD}
+    del bad_payload["webhook_url"]
+    response = client.post("/internal/request", json=bad_payload)
+    assert response.status_code == 400

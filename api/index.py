@@ -126,4 +126,25 @@ async def callback(request: Request):
 
 @app.post("/internal/request")
 async def internal_request(request: Request):
-    return JSONResponse({"text": "ok"})
+    body = await request.json()
+
+    required = ["type", "title", "priority", "webhook_url", "requester"]
+    for field in required:
+        if not body.get(field):
+            return JSONResponse(
+                {"error": f"Missing required field: {field}"}, status_code=400
+            )
+
+    flags = {
+        "type": body["type"],
+        "title": body["title"],
+        "priority": body["priority"],
+        "desc": body.get("desc", ""),
+        "link": body.get("link", ""),
+        "webhook": body["webhook_url"],
+    }
+
+    card = build_pending_card(flags=flags, requester=body["requester"])
+    await post_card_to_space(card)
+
+    return JSONResponse({"status": "ok", "title": body["title"]})
