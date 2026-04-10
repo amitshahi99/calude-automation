@@ -7,6 +7,10 @@ import asyncio
 async def call_webhook(url: str, payload: Dict[str, Any]) -> bool:
     """POST payload to webhook URL. Returns True on success, False on failure.
     Retries once after 3 seconds on failure.
+
+    Note: worst-case latency is (timeout * 2) + sleep = ~23s. Ensure the
+    calling Vercel function is on a plan with sufficient execution timeout
+    (Pro tier: 60s; Hobby tier: 10s — hobby callers should not rely on retry).
     """
     for attempt in range(2):
         try:

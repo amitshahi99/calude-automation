@@ -47,6 +47,7 @@ async def test_returns_false_on_http_error():
 
         result = await call_webhook("https://example.com/result", SAMPLE_PAYLOAD)
         assert result is False
+        assert mock_client.post.call_count == 2
 
 
 @pytest.mark.asyncio
@@ -62,3 +63,4 @@ async def test_returns_false_on_connection_error():
 
         result = await call_webhook("https://example.com/result", SAMPLE_PAYLOAD)
         assert result is False
+        assert mock_client.post.call_count == 2
