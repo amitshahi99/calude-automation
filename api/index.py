@@ -72,7 +72,10 @@ async def callback(request: Request):
     if params.get("actioned") == "true":
         return JSONResponse({"text": "Already actioned."})
 
-    action = params.get("action", "approve")   # "approve" or "reject"
+    action = params.get("action", "")
+    if action not in ("approve", "reject"):
+        return JSONResponse({"text": f"❌ Unknown action: '{action}'. Expected 'approve' or 'reject'."})
+
     actioned_by = body.get("user", {}).get("displayName", "Unknown")
     actioned_at = datetime.utcnow().isoformat()
 
@@ -103,7 +106,9 @@ async def callback(request: Request):
 
     # Call requester's webhook
     if webhook_url:
-        await call_webhook(webhook_url, webhook_payload)
+        delivered = await call_webhook(webhook_url, webhook_payload)
+        if not delivered:
+            print(f"[callback] Webhook delivery failed for {webhook_url}")
 
     # Return updated card — Google Chat updates it in place
     updated_card = build_actioned_card(

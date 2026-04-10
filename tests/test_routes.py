@@ -82,7 +82,8 @@ def test_callback_approve_calls_webhook_and_returns_updated_card():
     assert response.status_code == 200
     data = response.json()
     # Returns updated card with action type
-    assert "updateCard" in data or "cardsV2" in str(data)
+    assert "updateCard" in data
+    assert isinstance(data["updateCard"], dict)
     mock_webhook.assert_called_once()
     call_args = mock_webhook.call_args
     assert call_args[0][0] == "https://example.com/result"
@@ -105,6 +106,45 @@ def test_callback_already_actioned_is_ignored():
         response = client.post("/gchat/callback", json=already_actioned)
     assert response.status_code == 200
     mock_webhook.assert_not_called()
+
+
+def test_callback_unknown_action_returns_error():
+    unknown_action_payload = {
+        **CALLBACK_PAYLOAD,
+        "action": {
+            **CALLBACK_PAYLOAD["action"],
+            "parameters": [
+                *[p for p in CALLBACK_PAYLOAD["action"]["parameters"] if p["key"] != "action"],
+                {"key": "action", "value": "unknown"},
+                {"key": "actioned", "value": "false"},
+            ],
+        },
+    }
+    with patch("api.index.call_webhook", new_callable=AsyncMock) as mock_webhook:
+        response = client.post("/gchat/callback", json=unknown_action_payload)
+    assert response.status_code == 200
+    data = response.json()
+    assert "❌" in data["text"]
+    mock_webhook.assert_not_called()
+
+
+def test_callback_missing_actioned_key_is_processed():
+    no_actioned_key = {
+        **CALLBACK_PAYLOAD,
+        "action": {
+            **CALLBACK_PAYLOAD["action"],
+            "parameters": [
+                p for p in CALLBACK_PAYLOAD["action"]["parameters"] if p["key"] != "actioned"
+            ],
+        },
+    }
+    with patch("api.index.call_webhook", new_callable=AsyncMock) as mock_webhook:
+        mock_webhook.return_value = True
+        response = client.post("/gchat/callback", json=no_actioned_key)
+    assert response.status_code == 200
+    data = response.json()
+    assert "updateCard" in data
+    mock_webhook.assert_called_once()
 
 
 def test_callback_reject_sends_rejected_in_payload():
