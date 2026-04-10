@@ -114,7 +114,7 @@ def test_callback_unknown_action_returns_error():
         "action": {
             **CALLBACK_PAYLOAD["action"],
             "parameters": [
-                *[p for p in CALLBACK_PAYLOAD["action"]["parameters"] if p["key"] != "action"],
+                *[p for p in CALLBACK_PAYLOAD["action"]["parameters"] if p["key"] not in ("action", "actioned")],
                 {"key": "action", "value": "unknown"},
                 {"key": "actioned", "value": "false"},
             ],
@@ -153,7 +153,7 @@ def test_callback_reject_sends_rejected_in_payload():
         "action": {
             **CALLBACK_PAYLOAD["action"],
             "parameters": [
-                *[p for p in CALLBACK_PAYLOAD["action"]["parameters"] if p["key"] != "action"],
+                *[p for p in CALLBACK_PAYLOAD["action"]["parameters"] if p["key"] not in ("action", "actioned")],
                 {"key": "action", "value": "reject"},
                 {"key": "actioned", "value": "false"},
             ],
@@ -165,3 +165,13 @@ def test_callback_reject_sends_rejected_in_payload():
     assert response.status_code == 200
     call_args = mock_webhook.call_args
     assert call_args[0][1]["action"] == "rejected"
+
+
+def test_callback_webhook_delivery_fails_card_still_updates():
+    with patch("api.index.call_webhook", new_callable=AsyncMock) as mock_webhook:
+        mock_webhook.return_value = False
+        response = client.post("/gchat/callback", json=CALLBACK_PAYLOAD)
+    assert response.status_code == 200
+    data = response.json()
+    assert "updateCard" in data
+    assert isinstance(data["updateCard"], dict)
