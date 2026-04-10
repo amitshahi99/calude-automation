@@ -145,6 +145,11 @@ async def internal_request(request: Request):
     }
 
     card = build_pending_card(flags=flags, requester=body["requester"])
-    await post_card_to_space(card)
+    sent = await post_card_to_space(card)
+    if not sent:
+        return JSONResponse(
+            {"error": "Failed to post approval card to Google Chat. Check GCHAT_WEBHOOK configuration."},
+            status_code=502,
+        )
 
     return JSONResponse({"status": "ok", "title": body["title"]})

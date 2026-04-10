@@ -196,6 +196,7 @@ def test_internal_request_posts_card_and_returns_ok():
     assert response.status_code == 200
     data = response.json()
     assert data.get("status") == "ok"
+    assert data.get("title") == "Fix login issue"
     mock_post.assert_called_once()
 
 
@@ -204,3 +205,15 @@ def test_internal_request_missing_required_field_returns_400():
     del bad_payload["webhook_url"]
     response = client.post("/internal/request", json=bad_payload)
     assert response.status_code == 400
+    data = response.json()
+    assert "error" in data
+    assert "webhook_url" in data["error"]
+
+
+def test_internal_request_delivery_failure_returns_502():
+    with patch("api.index.post_card_to_space", new_callable=AsyncMock) as mock_post:
+        mock_post.return_value = False
+        response = client.post("/internal/request", json=INTERNAL_REQUEST_PAYLOAD)
+    assert response.status_code == 502
+    data = response.json()
+    assert "error" in data
