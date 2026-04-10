@@ -95,3 +95,15 @@ def test_actioned_card_has_no_buttons():
     card_text = str(card)
     assert "APPROVE" not in card_text
     assert "REJECT" not in card_text
+
+
+def test_actioned_card_invalid_action_raises():
+    with pytest.raises(ValueError) as exc:
+        build_actioned_card(
+            flags=SAMPLE_FLAGS,
+            requester="Sagar Rai",
+            action="approved",  # wrong — should be "approve" not "approved"
+            actioned_by="Bikram Thapa",
+            actioned_at="2026-04-10T09:15:00",
+        )
+    assert "Invalid action" in str(exc.value)

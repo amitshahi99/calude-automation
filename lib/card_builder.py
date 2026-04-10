@@ -116,6 +116,9 @@ def build_actioned_card(
     actioned_at: str,
 ) -> dict:
     """Build the updated card shown after Approve or Reject is clicked."""
+    if action not in ("approve", "reject"):
+        raise ValueError(f"Invalid action '{action}'. Must be 'approve' or 'reject'.")
+
     type_label = TYPE_LABEL.get(flags["type"], flags["type"].upper())
 
     try:
