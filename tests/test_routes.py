@@ -23,7 +23,20 @@ def test_slash_command_returns_card():
         response = client.post("/gchat/slash-command", json=SLASH_COMMAND_PAYLOAD)
     assert response.status_code == 200
     data = response.json()
-    assert "cardsV2" in data or "text" in data
+    assert data.get("text") == "✅ Approval request sent to the space."
+    assert mock_post.called
+    call_arg = mock_post.call_args[0][0]
+    assert "cardsV2" in call_arg
+
+
+def test_slash_command_delivery_failure_returns_error():
+    with patch("api.index.post_card_to_space", new_callable=AsyncMock) as mock_post:
+        mock_post.return_value = False
+        response = client.post("/gchat/slash-command", json=SLASH_COMMAND_PAYLOAD)
+    assert response.status_code == 200
+    data = response.json()
+    assert "❌" in data["text"]
+    assert "webhook" in data["text"].lower() or "failed" in data["text"].lower()
 
 
 def test_slash_command_missing_required_flag_returns_error():
@@ -38,4 +51,5 @@ def test_slash_command_missing_required_flag_returns_error():
     assert response.status_code == 200
     data = response.json()
     assert "text" in data
-    assert "Missing" in data["text"] or "required" in data["text"].lower()
+    assert "❌" in data["text"]
+    assert "webhook" in data["text"].lower() or "priority" in data["text"].lower()

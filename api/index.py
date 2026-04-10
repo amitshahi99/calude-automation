@@ -1,6 +1,5 @@
 # approval_service/api/index.py
 import os
-from datetime import datetime
 
 import httpx
 from dotenv import load_dotenv
@@ -16,8 +15,6 @@ load_dotenv()
 app = FastAPI()
 
 GCHAT_WEBHOOK = os.getenv("GCHAT_WEBHOOK", "")
-GCHAT_SPACE_NAME = os.getenv("GCHAT_SPACE_NAME", "")
-SERVICE_URL = os.getenv("SERVICE_URL", "")
 
 
 async def post_card_to_space(card: dict) -> bool:
@@ -54,7 +51,9 @@ async def slash_command(request: Request):
         })
 
     card = build_pending_card(flags=flags, requester=requester)
-    await post_card_to_space(card)
+    sent = await post_card_to_space(card)
+    if not sent:
+        return JSONResponse({"text": "❌ Failed to post approval card. Please check the webhook configuration."})
     return JSONResponse({"text": "✅ Approval request sent to the space."})
 
 
