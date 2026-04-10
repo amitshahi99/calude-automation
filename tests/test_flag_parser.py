@@ -50,3 +50,24 @@ def test_missing_optional_flags_return_empty_string():
     result = parse_flags(text)
     assert result["desc"] == ""
     assert result["link"] == ""
+
+
+def test_empty_title_raises():
+    text = '--type bug --title "" --priority high --webhook https://x.com'
+    with pytest.raises(FlagParseError) as exc:
+        parse_flags(text)
+    assert "title" in str(exc.value)
+
+
+def test_invalid_webhook_scheme_raises():
+    text = '--type bug --title "Fix" --priority high --webhook mysite.com'
+    with pytest.raises(FlagParseError) as exc:
+        parse_flags(text)
+    assert "webhook" in str(exc.value)
+
+
+def test_duplicate_flag_raises():
+    text = '--type bug --type task --title "Fix" --priority high --webhook https://x.com'
+    with pytest.raises(FlagParseError) as exc:
+        parse_flags(text)
+    assert "Duplicate" in str(exc.value)
